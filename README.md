@@ -18,14 +18,15 @@ Course project for data visualization (HS25). You can read the full write-up in 
 
 ## Key findings
 
-- **Tsunamis cluster along the Pacific coast.** Most tsunami-generating earthquakes lie offshore, along convergent plate boundaries where one plate is pushed under another (subduction).
-- **Magnitude alone does not separate the two groups.** Its correlation with the tsunami label is about 0.00. Where an earthquake happens matters more than how strong it is.
-- **The strongest numerical correlations are partly measurement effects.** `Year` (0.65) mostly reflects better monitoring over time, while `nst` (-0.60) and `dmin` (0.40) reflect the offshore location of tsunami events.
-- **Design choices matter.** The maps use a colour-blind-safe palette and encode the tsunami label by symbol shape, not by colour.
+- **The strongest correlations are data artefacts.** `Year` (ρ = +0.66), `nst` (−0.61) and `dmin` (+0.61) reflect a source change in 2013: the tsunami label is 0 for all 364 events before 2013, and the fields `nst` and `dmin` switch which one is zero-coded at the same time. Within 2013–2022 these correlations vanish (|ρ| < 0.1).
+- **After correcting for this, magnitude and location carry the signal.** Within 2013–2022 the tsunami share rises with magnitude (ρ = +0.17, 68 % to over 80 %), drops for very deep events (> 300 km: 53 %), and is clearly higher offshore (79 %) than onshore (55 %).
+- **Distance to the coast and to subduction zones matters, the boundary type alone does not.** Tsunami events lie closer to convergent boundaries (median 102 km vs 175 km), but the share is similar for all three nearest-boundary types, because almost all large earthquakes occur near convergent boundaries.
+- **High model scores on the full data are leakage.** A year-grouped cross-validated classifier reaches AUC 0.96 with `Year`, but only 0.67 with seismic measurements and 0.83 with physics and geography on the clean 2013–2022 subset.
+- **Design choices were verified, not assumed.** The Okabe-Ito palette is simulated for colour-vision deficiency (clearly better for deuteranopia and protanopia, weaker for tritanopia, insufficient in greyscale alone), and the tsunami label is encoded redundantly by shape and brightness.
 
 ## Dataset
 
-782 earthquakes from 2001 to 2022 with no missing values. The magnitude ranges from 6.5 to 9.1 (mean 6.94), and 28 events reach magnitude 8 or more, including the 2004 and 2011 mega-earthquakes (9.1). 304 events (38.9 %) triggered a tsunami and 478 (61.1 %) did not.
+782 earthquakes from 2001 to 2022 with no missing values (zeros partly encode missing data, see finding 1). The magnitude ranges from 6.5 to 9.1 (mean 6.94), and 28 events reach magnitude 8 or more, including the 2004 and 2011 mega-earthquakes (9.1). 304 events (38.9 %) carry a tsunami label, 478 (61.1 %) do not. This share is a property of the sample, not a probability of tsunami occurrence.
 
 | Feature | Meaning |
 |---|---|
@@ -34,62 +35,56 @@ Course project for data visualization (HS25). You can read the full write-up in 
 | `mmi` | Modified Mercalli intensity (instrumental) |
 | `sig` | Event significance level |
 | `nst` | Number of seismic stations that recorded the event |
-| `dmin` | Distance to the nearest seismic station |
+| `dmin` | Horizontal distance to the nearest station (degrees) |
 | `gap` | Azimuthal gap between stations (degrees) |
 | `depth` | Focal depth (km) |
 | `latitude`, `longitude` | Epicentre location |
 | `Year`, `Month` | Time of the event |
 | `tsunami` | Tsunami occurred (1) or not (0), the target variable |
 
-## 1. Which measurements relate to tsunamis?
+## Analysis in the notebook
 
-The Pearson correlation of every feature with the `tsunami` label was computed first, since most features are continuous. The full matrix gives an overview, and a single row sorted by absolute value makes the relationship with the target easy to read.
+The notebook follows Shneiderman's mantra (overview first, then filter, then details). Every figure answers one question, and the encoding is chosen by perceptual ranking (Cleveland & McGill), figure-ground separation and scale type (Crameri et al.).
 
-<p align="center">
-  <img src="pics/correlationmatrix.png" width="65%" alt="Correlation matrix of all features">
-</p>
-
-<p align="center">
-  <img src="pics/Correlations_row.png" width="95%" alt="Correlation of every feature with the tsunami label">
-</p>
-
-| Feature | Correlation with `tsunami` | Interpretation |
+| Step | Figure | Result |
 |---|---|---|
-| `Year` | +0.65 | Probably a reporting effect: networks grew and more tsunamis were reliably recorded. Useful statistically, not a physical cause. |
-| `nst` | -0.60 | Offshore events are recorded by fewer stations. Reflects both data geometry and real geography. |
-| `dmin` | +0.40 | A large distance to the nearest station points to offshore or remote events, where tsunamis typically start. |
-| `magnitude` | 0.00 | Does not separate tsunami from non-tsunami events in this dataset. |
-
-Correlation does not imply causation. These numbers only tell us where to look next, which is the map.
-
-## 2. Where do the earthquakes happen?
-
-Because location carries so much signal, the next step is spatial: plot the events on a world map and add the tectonic plate boundaries.
+| Overview | `earthquake.png` | Large events cluster on narrow belts. |
+| Data quality | `data_structural_break.png` | The label and the zero-coded fields change in 2013. |
+| Distributions | `distributions_ecdf.png` | `nst`, `dmin`, `cdi` differ between the eras, not between the classes. |
+| Physics | `physical_drivers.png` | Gutenberg-Richter b ≈ 0.88, tsunami share by magnitude and depth with Wilson intervals. |
+| Correlations | `correlationmatrix.png`, `correlations_target.png` | Spearman ρ on a diverging scale, bootstrap intervals, full data vs 2013–2022. |
+| Colour check | `palette_check.png` | CVD simulation and ΔE of the plate-boundary palettes. |
+| Main map | `earthquake_pacific_colorblind.png` | Plate boundaries and label, hollow markers for the unreliable pre-2013 label. |
+| Density | `density_and_share_maps.png` | Equal-Earth hexbins for event density and tsunami share. |
+| Spatial test | `boundary_and_coast.png` | Coast distance, distance to subduction zones, share by setting. |
+| Leakage check | `cv_auc.png` | Year-grouped cross-validated AUC by feature set. |
 
 <p align="center">
-  <img src="pics/earthquake.png" width="85%" alt="Global earthquake measurements on a Robinson map">
+  <img src="pics/data_structural_break.png" width="85%" alt="Structural break in 2013: label and zero-coded fields">
 </p>
 
-Adding the plate boundaries and splitting the events by tsunami label (black triangles = tsunami, grey dots = no tsunami):
-
 <p align="center">
-  <img src="pics/earthquake_plateboundaries_colorblind.png" width="90%" alt="Earthquakes and plate boundaries, with tsunami events as black triangles">
+  <img src="pics/correlations_target.png" width="70%" alt="Correlation of each feature with the tsunami label, full data vs 2013-2022">
 </p>
 
-Centring the map on the Pacific shows the **Ring of Fire**: tsunami events line the margins of the ocean, mostly along convergent (subduction) boundaries rather than divergent or transform ones.
+<p align="center">
+  <img src="pics/boundary_and_coast.png" width="95%" alt="Distance to coast, distance to subduction zones and tsunami share by setting">
+</p>
 
 <p align="center">
-  <img src="pics/earthquake_pacific_colorblind.png" width="90%" alt="Pacific-centred map of earthquakes and plate boundaries">
+  <img src="pics/density_and_share_maps.png" width="85%" alt="Hexbin maps of event density and tsunami share, Equal Earth projection">
 </p>
 
 ## Design rationale
 
 | Decision | Why |
 |---|---|
-| **Magma colour map** for the correlation matrix | Perceptually uniform and readable with common forms of colour vision deficiency. Keeps contrast when printed in greyscale. |
-| **Robinson projection** for the maps | A balanced compromise between distortion of area, shape and distance, well suited to global thematic maps. |
-| **Okabe-Ito palette** for plate boundaries | Designed to be colour-blind safe. Blue = divergent, orange = convergent, pink = transform. |
-| **Shape and grey/black tones** for the tsunami label | The target variable is encoded by form and contrast instead of colour, so it stays readable for everyone. |
+| **Diverging blue-orange scale** for correlations | Correlations have a sign and a neutral centre at 0. The first version used the sequential `magma` map, which hides the sign. |
+| **Spearman instead of Pearson** | `cdi` and `mmi` are ordinal, `nst`, `dmin` and `sig` are skewed or zero-inflated, and the target is binary. |
+| **Robinson projection** for overview maps, **Equal Earth** for hexbins | Robinson is a balanced compromise. Density aggregation needs equal-area cells. |
+| **Okabe-Ito palette** for plate boundaries | Verified by CVD simulation: ΔE 43 and 23 for deuteranopia and protanopia (first version: 23 and 9). Tritanopia is weaker (17), greyscale insufficient for both palettes. |
+| **Shape and grey/black tones** for the tsunami label | The target is encoded redundantly by form and brightness, so it stays readable without colour. |
+| **Muted base map, hollow markers** | Data is the figure and the map the ground. Hollow markers flag the unreliable pre-2013 label. |
 
 The first version of the plate map used blue, brown and purple. The final version replaces them with the Okabe-Ito colours:
 
@@ -97,17 +92,20 @@ The first version of the plate map used blue, brown and purple. The final versio
 |---|---|
 | <img src="pics/earthquake_plateboundaries.png" width="100%" alt="Plate map, first colour scheme"> | <img src="pics/earthquake_plateboundaries_colorblind.png" width="100%" alt="Plate map, Okabe-Ito colours"> |
 
+(Both images are archived figures of the first iteration. The notebook now produces the improved `earthquake_pacific_colorblind.png` shown at the top.)
+
 ## Limitations
 
-- The map analysis is visual. It shows where tsunami events cluster but does not fit or test a predictive model.
-- The dataset contains only large events (magnitude 6.5 and above), so smaller tsunami-generating earthquakes are not covered.
-- `Year`, `nst` and `dmin` partly reflect how events were measured and reported, not only how they happened.
+- The dataset contains only events of magnitude 6.5 and above, is not representative, and its tsunami share is not an occurrence probability. Tsunamis from landslides or volcanoes are not covered.
+- The origin of the label and the 2013 break are undocumented. The two-source explanation is a hypothesis. For example, no event in the Sunda arc (Java/Sumatra) carries the label in 2013–2022, which points to gaps in the labelling.
+- The analysis is exploratory. Intervals are not corrected for multiple testing, and the year-grouped cross-validation does not remove spatial autocorrelation. The classifier is a leakage diagnostic, not a hazard model.
+- Distances are approximations (Natural Earth 1:50m, haversine to vertices sampled every 0.1°).
 
 ## Repository structure
 
 ```
 .
-├── Visualization.ipynb   # Data preparation, maps and correlation plots
+├── Visualization.ipynb   # Data-quality analysis, statistics, maps and figures
 ├── gdv_project_report.pdf
 ├── Presentation.pptx
 ├── pics/                 # Figures exported by the notebook
